@@ -316,7 +316,7 @@ button,select,label,.cd{touch-action:manipulation}
 <div id="ivm"><div id="ivm-b"></div></div>
 <div id="cfm"><div><p id="cfm-t"></p><div class="row" style="justify-content:flex-end"><button class="btn s" id="cfm-n" type="button">ยกเลิก</button><button class="btn" id="cfm-y" type="button">ยืนยัน</button></div></div></div>
 <div id="lmodal"><div><h3 style="margin:0 0 6px">ส่งเข้า LINE</h3><div class="row" style="margin-bottom:6px"><button class="btn sm" id="l-m1" type="button">แจ้งเตือนเวร</button><button class="btn sm s" id="l-m2" type="button">รายงานตัวทีมออกหน่วย</button></div><textarea class="f" id="l-text" rows="9"></textarea><div class="row" style="margin-top:10px"><a class="btn" id="l-open" target="_blank" rel="noopener" style="text-decoration:none">เปิด LINE เลือกแชท/กลุ่ม</a><button class="btn s" id="l-copy">คัดลอก</button><button class="btn s" id="l-x">ปิด</button></div></div></div>
-<div id="modal"><p>ภาพพร้อมแล้ว · กดค้างที่ภาพเพื่อบันทึก</p><p><a id="dl" download="image.png" style="color:#9fe8b8">ดาวน์โหลด</a> · <a href="#" id="mx" style="color:#fff">ปิด</a></p><img id="mimg" alt="ภาพที่สร้าง"></div>
+<div id="modal"><p>ภาพพร้อมแล้ว · กดค้างที่ภาพเพื่อบันทึก</p><p><a id="dl" download="image.png" style="color:#9fe8b8;margin-right:12px">ดาวน์โหลด</a><a href="#" id="mx" style="color:#fff">ปิด</a></p><img id="mimg" alt="ภาพที่สร้าง"></div>
 <script>
 /* ===== in-page dialogs (sandboxed frames ignore alert/confirm/print) ===== */
 function toast(msg){const b=document.getElementById('toasts');if(!b)return;const d=document.createElement('div');d.className='toast';d.textContent=String(msg);d.onclick=()=>d.remove();b.appendChild(d);while(b.children.length>4)b.firstChild.remove();setTimeout(()=>d.remove(),6500)}
@@ -416,10 +416,22 @@ $('#rclr').onclick=async()=>{if(cur&&await askOk('ล้างข้อมูล
 function doPrint(k){if(window.claude){const b=$(k==='report'?'#rpdff':'#ppdff');if(b){b.click();return}}document.body.dataset.print=k;const el=k==='report'?$('#rpaper'):$('#ppaper');el.style.transform='none';setTimeout(()=>{try{print()}catch(e){}fitAll()},50)}
 $('#rpdf').onclick=()=>{ls.set('reports',reports);renderHome();doPrint('report')};
 addEventListener('afterprint',()=>{document.body.dataset.print='';fitAll()});
+function showImagePreview(url, filename) {
+  $('#mimg').src = url;
+  const download = $('#dl');
+  download.hidden = !filename;
+  if (filename) {
+    download.href = url;
+    download.download = filename;
+  } else {
+    download.removeAttribute('href');
+  }
+  $('#modal').style.display = 'block';
+}
 async function png(el,name){const old=el.style.transform;el.style.transform='none';
  try{if(document.fonts&&document.fonts.ready)await document.fonts.ready;
   const c=await html2canvas(el,{scale:2,backgroundColor:'#ffffff',useCORS:true});const u=c.toDataURL('image/png');
-  $('#mimg').src=u;$('#dl').href=u;$('#dl').download=name+'.png';$('#modal').style.display='block'}
+  showImagePreview(u,name+'.png')}
  catch(e){alert('สร้างภาพไม่สำเร็จ: '+e.message)}finally{el.style.transform=old;fitAll()}}
 $('#rpng').onclick=()=>{if(cur){ls.set('reports',reports);png($('#rpaper'),'ใบรายงานหน่วยปฐมพยาบาล')}};
 $('#ppng').onclick=()=>png($('#ppaper'),'อินโฟกราฟิกหน่วยปฐมพยาบาล');
@@ -590,8 +602,26 @@ async function saveFile(name,data){let d=null;try{d=window.claude&&await claude.
  if(!d){if(!window.claude)return blobSave(name,data);alert('เปิดหน้านี้จากลิงก์ที่เผยแพร่เพื่อบันทึกไฟล์ หรือใช้ปุ่มพิมพ์ / คัดลอกข้อมูลแทน');return false}
  try{await d.save({filename:name,data});return true}catch(e){if(!e||e.code!=='declined')alert('บันทึกไฟล์ไม่สำเร็จ: '+((e&&(e.message||e.code))||''));return false}}
 async function cap(el,host){const t=host||el,old=t.style.transform;t.style.transform='none';try{if(document.fonts&&document.fonts.ready)await document.fonts.ready;return await html2canvas(el,{scale:2,backgroundColor:'#ffffff',useCORS:true,onclone:d=>{d.querySelectorAll('input').forEach(i=>{if(['checkbox','file','radio','button','date'].includes(i.type))return;const sp=d.createElement('span');sp.className='fi '+i.className;[...i.attributes].forEach(a=>{if(a.name.indexOf('data-')===0)sp.setAttribute(a.name,a.value)});sp.textContent=i.value;if(i.style.fontSize)sp.style.fontSize=i.style.fontSize;i.parentNode.replaceChild(sp,i)})}})}finally{t.style.transform=old}}
-async function savePng(el,name,host){if(!await canSave()){await png(el,name);return}
- try{const c=await cap(el,host),b=await new Promise(r=>c.toBlob(r,'image/png'));await saveFile(name+'.png',b)}catch(e){alert('สร้างภาพไม่สำเร็จ: '+e.message)}finally{fitAll();fitMemo()}}
+async function savePng(el, name, host) {
+  if (!await canSave()) {
+    await png(el, name);
+    return;
+  }
+  try {
+    const canvas = await cap(el, host);
+    if (/\bLine\//i.test(navigator.userAgent)) {
+      showImagePreview(canvas.toDataURL('image/png'));
+      return;
+    }
+    const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    await saveFile(name + '.png', image);
+  } catch (e) {
+    alert('สร้างภาพไม่สำเร็จ: ' + e.message);
+  } finally {
+    fitAll();
+    fitMemo();
+  }
+}
 async function savePdf(els,name,host){const J=window.jspdf&&window.jspdf.jsPDF;if(!J){alert('โหลดตัวสร้าง PDF ไม่ได้');return}if(!await canSave()){alert('เปิดหน้านี้จากลิงก์ที่เผยแพร่เพื่อบันทึกไฟล์ หรือใช้ปุ่มพิมพ์ แล้วเลือกบันทึกเป็น PDF');return}
  try{const doc=new J({unit:'mm',format:'a4'});let first=true;
   for(const el of els){const c=await cap(el,host),pw=c.width,ph=Math.round(pw*297/210);
@@ -927,7 +957,7 @@ function tick(){const n=new Date(),p=x=>String(x).padStart(2,'0');$('#clock').in
 function show(v){$$('.view').forEach(x=>x.classList.toggle('on',x.id===v));$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='rep')renderReport();if(v==='post')loadPoster(false);if(v==='dash')renderDash();if(v==='memo')renderMemo();if(v==='twin')renderTwin();window.scrollTo(0,0)}
 setInterval(()=>{tick();if($('#twin').classList.contains('on'))renderTwin()},30000);
 {const _o=refreshUI;refreshUI=function(){_o();if($('#twin').classList.contains('on'))renderTwin()}}
-$('#teamimg').src=TEAM_IMG;$('#teamimg').onclick=()=>{$('#mimg').src=TEAM_IMG;$('#dl').href=TEAM_IMG;$('#dl').download='ทีมเจ้าหน้าที่.jpg';$('#modal').style.display='block'};
+$('#teamimg').src=TEAM_IMG;$('#teamimg').onclick=()=>showImagePreview(TEAM_IMG,'ทีมเจ้าหน้าที่.jpg');
 $('#p-team').onclick=()=>{if(!cur){alert('เลือกภารกิจก่อน');return}const p=P();if(p.photos.length>=6){alert('เพิ่มได้สูงสุด 6 ภาพ');return}p.photos.unshift(TEAM_IMG);thumbs();renderPoster()};
 art();drawMap();tick();renderTwin();
 /* ===== monthly calendar ===== */
