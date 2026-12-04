@@ -8,9 +8,9 @@
  * 3) Deploy > New deployment > Web app > Execute as: Me, Who has access: Anyone
  * 4) นำ URL (ลงท้าย /exec) และ TOKEN ไปใส่ในหน้า "ตั้งค่าฐานข้อมูล" ของระบบ
  */
-const TOKEN = 'CHANGE-ME-TO-A-LONG-RANDOM-SECRET';   // <<< เปลี่ยนก่อนใช้งานจริง
+const TOKEN = 'UEWeBFVojmkEdmIKUlSeCjQzQ71bHvPW5r6LzPv5ZWl9M7EgpHtKsTb51yOJSdrM';   // <<< เปลี่ยนก่อนใช้งานจริง
 const SHEET_NAME = 'kv';
-const CHUNK = 40000;                                  // ขีดจำกัดเซลล์ Google Sheet = 50,000 ตัวอักษร
+const CHUNK = 50000;                                  // ขีดจำกัดเซลล์ Google Sheet = 50,000 ตัวอักษร
 const HEAD = ['path', 'idx', 'n', 'chunk', 'ts', 'del'];
 
 function sheet_() {
